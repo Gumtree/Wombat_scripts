@@ -1,18 +1,18 @@
 # A series of routines for outputting data
-import math,copy
+import math, copy, os
 
 # Output CIF data, including metadata
-def write_cif_data(ds,filename):
+def write_cif_block(ds, sink):
     """Write the dataset in CIF format"""
     from CifFile import CifFile, CifLoopBlock
     from datetime import datetime
+
     block_name = sanitise(ds.title[0:17])
 # Create a block name from dataset name and current time
     current_time =  datetime.now().isoformat()
     block_name = str(block_name) + str(current_time)
-    metadata_store = ds.harvest_metadata("CIF")
-    alldata = CifFile()
-    alldata.NewBlock(block_name,blockcontents=metadata_store)
+    metadata_store = copy.deepcopy(ds.harvest_metadata("CIF"))
+    sink.NewBlock(block_name,blockcontents=metadata_store)
     # Create a unique block id
     username = '?'
     try:
@@ -26,7 +26,7 @@ def write_cif_data(ds,filename):
         (("_audit_conform_dict_name", "_audit_conform_dict_version", "_audit_conform_dict_location"),),
         ((("cif_core.dic","cif_pd.dic"),("2.3.1","1.0.1"),
          ("ftp://ftp.iucr.org/pub/cifdics/cif_core_2.3.1.dic","ftp://ftp.iucr.org/pub/cifdics/cif_pd_1.0.1.dic")),))
-)   
+                              )
     import time
     angles = map(lambda a:("%.5f" % a),ds.axes[0])
     ints = map(lambda a,b:format_esd(a,b),ds,ds.var)
@@ -35,13 +35,81 @@ def write_cif_data(ds,filename):
             (("_pd_proc_2theta_corrected", "_pd_proc_intensity_net", "_pd_proc_intensity_net_esd"),),
   #          ((("%10.5f" % ds.axes[0][0],),(format_esd(ds[0],ds.var[0]),),("%15.5f" % math.sqrt(ds.var[0]),)),))
             ((angles,ints,esds),))
-                              )
+
+            )
+    return block_name
+
+def write_cif_data(ds, filename):
+
+    from CifFile import CifFile
+
+    alldata = CifFile()
+    write_cif_block(ds, alldata)
     if not filename[-3:]=='cif':
         filename = filename+'.cif'
     fh = open(filename,"w")
     fh.write(str(alldata))
     fh.close()
 
+def extract_diff_pattern(one_segment, data_dict):
+    """
+    Add keys to data_dict for the diffraction pattern held in one_segment
+    """
+    angles = map(lambda a:"%.5f" % a, one_segment.axes[0])
+    ints = map(lambda a:"%.5f" % a, one_segment)
+
+    data_dict["_pd_proc_2theta_corrected"] = angles
+    data_dict["_pd_meas_intensity_total"] = ints
+    
+def write_esg_block(data_dict, sink):
+    """
+    Write an esg block. This appears to be a CIF-like file that uses
+    _pd_block_id to separate blocks. Start with a minimal layout.
+    """
+    ordering = ("_pd_meas_angle_omega",
+                "_pd_meas_angle_chi",
+                "_pd_meas_angle_phi",
+                "_pd_meas_angle_eta")
+    
+    sink.write("\n_pd_block_id %s\n" % data_dict["_pd_block_id"])
+    for dname in ordering:
+        sink.write("%s %f\n" % (dname, data_dict[dname]))
+
+    sink.write("\n")
+    sink.write("loop_\n_pd_proc_2theta_corrected\n_pd_meas_intensity_total\n")
+    for (coord, intensity) in zip(data_dict["_pd_proc_2theta_corrected"],
+                                  data_dict["_pd_meas_intensity_total"]):
+        sink.write("%s %s\n" % (coord, intensity))
+    
+    
+def write_esg_data(chi, phi, omega, segment_data, etas, filename):
+    """
+    Write data for texture software. One file should have top/middle/bottom data
+    blocks in CIF format, containing necessary metadata. `ds` is the dataset
+    containing overall metadata, `chi`, `phi`, `omega` contain the angles,
+    `segment_data` is the summed data for top/middle/bottom.
+    """
+
+    if not filename[-3:]=='esg':
+        filename = filename+'.esg'
+    fh = open(filename,"w")
+
+    alldata = {}
+    blk_ct = 1
+    for one_segment, one_eta in zip(segment_data, etas):
+        extract_diff_pattern(one_segment, alldata)
+        print "one_segment axis: %s" % `one_segment.axes[0][0]`
+        alldata["_pd_meas_angle_omega"] = omega
+        alldata["_pd_meas_angle_chi"] = chi
+        alldata["_pd_meas_angle_phi"] = phi
+        alldata["_pd_meas_angle_eta"] = one_eta
+        alldata["_pd_block_id"] = os.path.basename(filename) + "|#%d" % blk_ct
+        print 'For %s, eta is %f' % (alldata["_pd_block_id"], alldata["_pd_meas_angle_eta"])
+
+        write_esg_block(alldata, fh)
+        blk_ct += 1
+    fh.close()
+    
 def sanitise(badstring):
     """Remove dodgy characters from username"""
     badstring = badstring.replace(' ','-')
