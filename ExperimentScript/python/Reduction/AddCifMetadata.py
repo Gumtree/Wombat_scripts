@@ -61,7 +61,7 @@ def add_standard_metadata(dataset):
     dataset.add_metadata("_computing_data_reduction", "Gumtree Wombat/Python routines","CIF")
     dataset.add_metadata("_diffrn_radiation_probe", "neutron","CIF")
 
-def extract_metadata(rawfile):
+def extract_metadata(rawfile, is_small_mono=False):
     """This transfers NeXuS metadata to CIF metadata"""
     import datetime
     add_standard_metadata(rawfile)
@@ -78,8 +78,9 @@ def extract_metadata(rawfile):
         mfval = average_metadata(rawfile,'$entry/instrument/monochromator/mf1')
 	monotype = '002'
 	monomaterial = 'Graphite'
-    if mfval > 1.0:   #small mono gives dodgy number around 8
+    if mfval > 1.0 or is_small_mono:   #small mono gives dodgy number around 8
         monotype = '335'
+        monomaterial = 'Ge'
     hklval = pick_hkl(mom - tk_angle/2.0,monotype,monomaterial)
     if len(hklval)==3:      # i.e. h,k,l found
         rawfile.add_metadata("_pd_instr_monochr_pre_spec",
@@ -144,10 +145,11 @@ def pick_hkl(offset,monotype, monomaterial):
     """A simple routine to guess the monochromator hkl angle. The
     offset values can be found by taking the dot product of the 335
     with the hkl values """
-    if monotype == "335" or monomaterial == "Graphite": return monotype
+    if monotype == "335" or monomaterial == "Graphite":
+        offset_table = {"111":-14.42, "113":15.0761, "115":24.52, "117":28.89, "335":0}
     if monotype == "115":
         offset_table = {"111":38.94,"113":9.45,"115":0.0,"117":4.37,"119":6.86,
-                    "331":60.94,"335":24.52,"337":15.43,"551":66.16}
+                "331":60.94,"335":24.52,"337":15.43,"551":66.16}
     best = filter(lambda a:abs(abs(offset) - offset_table[a])<1.5,offset_table.keys())
     if len(best)>1 or len(best)==0: return "Unknown"
     return best[0]
