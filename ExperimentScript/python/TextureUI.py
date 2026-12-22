@@ -3,10 +3,23 @@ __script__.title     = 'WOM Texture'
 __script__.version   = '0.1'
 
 import sys
+import os
+
+# Locate the reduction modules relative to the script location.
+_script_path = unicode(__register__.getControlViewer().getScriptFilename())
+_WOMBAT_ROOT = os.path.dirname(os.path.abspath(_script_path))
+
+if os.path.isfile(os.path.join(_WOMBAT_ROOT, "Reduction", "reduction.py")):
+    if _WOMBAT_ROOT not in sys.path:
+        sys.path.insert(0, _WOMBAT_ROOT)
+        
 # For direct access to the selected filenames
 __datasource__ = __register__.getDataSourceViewer()
 
 ''' User Interface '''
+is_small_mono = Par('bool', False)
+is_small_mono.title = 'Small Mono'
+Group('Monochromator').add(is_small_mono)      # adds small mono as a tickbox
 
 # Output Folder
 out_folder = Par('file')
@@ -522,7 +535,7 @@ def __run_script__(fns):
                        
         # extract and store basic metadata
 
-        ds = reduction.AddCifMetadata.extract_metadata(ds)
+        ds = reduction.AddCifMetadata.extract_metadata(ds, is_small_mono.value)
         reduction.AddCifMetadata.store_reduction_preferences(ds, prof_names, prof_values)
 
         # Get detector positions

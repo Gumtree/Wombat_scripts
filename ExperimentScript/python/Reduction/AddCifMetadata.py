@@ -61,7 +61,7 @@ def add_standard_metadata(dataset):
     dataset.add_metadata("_computing_data_reduction", "Gumtree Wombat/Python routines","CIF")
     dataset.add_metadata("_diffrn_radiation_probe", "neutron","CIF")
 
-def extract_metadata(rawfile, is_small_mono):
+def extract_metadata(rawfile, is_small_mono=False):
     """This transfers NeXuS metadata to CIF metadata"""
     import datetime
     add_standard_metadata(rawfile)
