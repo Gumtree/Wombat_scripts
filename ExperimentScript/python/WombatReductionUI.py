@@ -3,6 +3,16 @@ __script__.title     = 'WOM Reduction'
 __script__.version   = '1.1'
 
 import sys
+import os
+
+# GitHub script couldn't locate the reduction modules locally. This gets it to look for them relative to the script location.
+_script_path = unicode(__register__.getControlViewer().getScriptFilename())
+_WOMBAT_ROOT = os.path.dirname(os.path.abspath(_script_path))
+
+if os.path.isfile(os.path.join(_WOMBAT_ROOT, "Reduction", "reduction.py")):
+    if _WOMBAT_ROOT not in sys.path:
+        sys.path.insert(0, _WOMBAT_ROOT)
+
 # For direct access to the selected filenames
 __datasource__ = __register__.getDataSourceViewer()
 
