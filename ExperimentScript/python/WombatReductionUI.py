@@ -9,6 +9,8 @@ __datasource__ = __register__.getDataSourceViewer()
 ''' User Interface '''
 
 # Output Folder
+is_small_mono = Par('bool', False)  # Allow manual selection of small mono
+is_small_mono.title = 'Small Mono'
 out_folder = Par('file')
 out_folder.dtype = 'folder'
 out_folder.title = 'Directory'
@@ -29,8 +31,8 @@ output_stack = Par('bool','True')
 output_stack.title = 'Stack plot'
 output_restrict = Par('string','All')
 output_restrict.title = 'These frames only (n:m)'
-Group('Output File').add(output_xyd, output_cif, output_fxye, output_topas, output_stem, out_folder,
-                           output_grouping, output_stack, output_restrict)
+Group('Output File').add(is_small_mono, output_xyd, output_cif, output_fxye, output_topas, output_stem, out_folder,
+                           output_grouping, output_stack, output_restrict)   # Added 'small mono' checkbox
 
 # Normalization
 # We link the normalisation sources to actual dataset locations right here, right now
@@ -752,7 +754,7 @@ def __run_script__(fns):
                        
         # extract and store basic metadata
 
-        ds = reduction.AddCifMetadata.extract_metadata(ds)
+        ds = reduction.AddCifMetadata.extract_metadata(ds, is_small_mono.value)   # Passes small mono into metadata
         reduction.AddCifMetadata.store_reduction_preferences(ds, prof_names, prof_values)
 
         # Get detector positions
